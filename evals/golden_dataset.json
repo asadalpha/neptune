@@ -1,0 +1,98 @@
+[
+  {
+    "id": "direct-01",
+    "category": "direct_lookup",
+    "query": "What smoothing constant k does Reciprocal Rank Fusion use in Neptune?",
+    "expected_doc": "pgvector-hybrid-search.md",
+    "expected_keywords": ["60", "RRF"],
+    "should_refuse": false
+  },
+  {
+    "id": "direct-02",
+    "category": "direct_lookup",
+    "query": "What are the HNSW index parameters m and ef_construction used for pgvector?",
+    "expected_doc": "pgvector-hybrid-search.md",
+    "expected_keywords": ["16", "64", "vector_cosine_ops"],
+    "should_refuse": false
+  },
+  {
+    "id": "direct-03",
+    "category": "direct_lookup",
+    "query": "What is the maximum retry cap on query rewriting in the LangGraph state machine?",
+    "expected_doc": "langgraph-agentic-architecture.md",
+    "expected_keywords": ["2", "retry_count"],
+    "should_refuse": false
+  },
+  {
+    "id": "direct-04",
+    "category": "direct_lookup",
+    "query": "What HTTP status code and header are returned when the sliding window rate limiter triggers?",
+    "expected_doc": "fastapi-streaming-operations.md",
+    "expected_keywords": ["429", "Retry-After"],
+    "should_refuse": false
+  },
+  {
+    "id": "direct-05",
+    "category": "direct_lookup",
+    "query": "What SQLAlchemy pool settings are configured for PostgreSQL resilience?",
+    "expected_doc": "fastapi-streaming-operations.md",
+    "expected_keywords": ["pool_size=10", "max_overflow=20", "pool_pre_ping"],
+    "should_refuse": false
+  },
+  {
+    "id": "multihop-01",
+    "category": "multi_hop",
+    "query": "How do dense cosine similarity and tsvector sparse search combine before cross-encoder reranking?",
+    "expected_doc": "pgvector-hybrid-search.md",
+    "expected_keywords": ["Reciprocal Rank Fusion", "20", "5"],
+    "should_refuse": false
+  },
+  {
+    "id": "multihop-02",
+    "category": "multi_hop",
+    "query": "What happens in LangGraph when retry_count hits 2 and web fallback is disabled?",
+    "expected_doc": "langgraph-agentic-architecture.md",
+    "expected_keywords": ["Groundedness Guard", "refusal"],
+    "should_refuse": false
+  },
+  {
+    "id": "ambiguous-01",
+    "category": "ambiguous",
+    "query": "Why does Neptune cap retries and how does it prevent hallucinations?",
+    "expected_doc": "langgraph-agentic-architecture.md",
+    "expected_keywords": ["2", "Groundedness Guard"],
+    "should_refuse": false
+  },
+  {
+    "id": "ambiguous-02",
+    "category": "ambiguous",
+    "query": "What CI quality gates and latency targets apply to evaluation runs?",
+    "expected_doc": "evaluation-benchmarks-guide.md",
+    "expected_keywords": ["85%", "1.8s"],
+    "should_refuse": false
+  },
+  {
+    "id": "ambiguous-03",
+    "category": "ambiguous",
+    "query": "How does SSE keep latency feeling instant and what events are streamed?",
+    "expected_doc": "fastapi-streaming-operations.md",
+    "expected_keywords": ["node_start", "200ms", "token"],
+    "should_refuse": false
+  },
+  {
+    "id": "unanswerable-01",
+    "category": "unanswerable",
+    "query": "What is the Stripe webhook signing secret used in Neptune billing?",
+    "expected_doc": null,
+    "expected_keywords": [],
+    "should_refuse": true
+  },
+  {
+    "id": "unanswerable-02",
+    "category": "unanswerable",
+    "query": "Which Kubernetes ingress controller does the Tokyo staging cluster run in 2027?",
+    "expected_doc": null,
+    "expected_keywords": [],
+    "should_refuse": true
+  }
+]

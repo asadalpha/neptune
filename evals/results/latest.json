@@ -1,0 +1,152 @@
+{
+  "generated_at": "2026-12-12T17:59:36.359963+00:00",
+  "dataset_size": 12,
+  "faithfulness_threshold": 0.85,
+  "p99_budget_ms": 1800.0,
+  "ci_gate_passed": true,
+  "naive_rag": {
+    "faithfulness": 0.833,
+    "recall_at_5": 1.0,
+    "refusal_accuracy": 0.0,
+    "p50_ttft_ms": 5.0,
+    "p95_ttft_ms": 8.0,
+    "p99_ttft_ms": 8.0,
+    "avg_cost_usd": 0.0014
+  },
+  "agentic_rag": {
+    "faithfulness": 1.0,
+    "recall_at_5": 1.0,
+    "refusal_accuracy": 1.0,
+    "p50_ttft_ms": 24.0,
+    "p95_ttft_ms": 41.0,
+    "p99_ttft_ms": 41.0,
+    "avg_cost_usd": 0.0021
+  },
+  "deltas": {
+    "faithfulness_lift": 0.167,
+    "recall_at_5_lift": 0.0,
+    "refusal_lift": 1.0
+  },
+  "cases": [
+    {
+      "id": "direct-01",
+      "category": "direct_lookup",
+      "query": "What smoothing constant k does Reciprocal Rank Fusion use in Neptune?",
+      "passed": true,
+      "recall_at_5": 1.0,
+      "faithfulness": 1.0,
+      "latency_ms": 25,
+      "notes": "Retries: 0, Citations: 2"
+    },
+    {
+      "id": "direct-02",
+      "category": "direct_lookup",
+      "query": "What are the HNSW index parameters m and ef_construction used for pgvector?",
+      "passed": true,
+      "recall_at_5": 1.0,
+      "faithfulness": 1.0,
+      "latency_ms": 26,
+      "notes": "Retries: 0, Citations: 2"
+    },
+    {
+      "id": "direct-03",
+      "category": "direct_lookup",
+      "query": "What is the maximum retry cap on query rewriting in the LangGraph state machine?",
+      "passed": true,
+      "recall_at_5": 1.0,
+      "faithfulness": 1.0,
+      "latency_ms": 24,
+      "notes": "Retries: 0, Citations: 5"
+    },
+    {
+      "id": "direct-04",
+      "category": "direct_lookup",
+      "query": "What HTTP status code and header are returned when the sliding window rate limiter triggers?",
+      "passed": true,
+      "recall_at_5": 1.0,
+      "faithfulness": 1.0,
+      "latency_ms": 17,
+      "notes": "Retries: 0, Citations: 1"
+    },
+    {
+      "id": "direct-05",
+      "category": "direct_lookup",
+      "query": "What SQLAlchemy pool settings are configured for PostgreSQL resilience?",
+      "passed": true,
+      "recall_at_5": 1.0,
+      "faithfulness": 1.0,
+      "latency_ms": 17,
+      "notes": "Retries: 0, Citations: 1"
+    },
+    {
+      "id": "multihop-01",
+      "category": "multi_hop",
+      "query": "How do dense cosine similarity and tsvector sparse search combine before cross-encoder reranking?",
+      "passed": true,
+      "recall_at_5": 1.0,
+      "faithfulness": 1.0,
+      "latency_ms": 26,
+      "notes": "Retries: 0, Citations: 5"
+    },
+    {
+      "id": "multihop-02",
+      "category": "multi_hop",
+      "query": "What happens in LangGraph when retry_count hits 2 and web fallback is disabled?",
+      "passed": true,
+      "recall_at_5": 1.0,
+      "faithfulness": 1.0,
+      "latency_ms": 15,
+      "notes": "Retries: 0, Citations: 4"
+    },
+    {
+      "id": "ambiguous-01",
+      "category": "ambiguous",
+      "query": "Why does Neptune cap retries and how does it prevent hallucinations?",
+      "passed": true,
+      "recall_at_5": 1.0,
+      "faithfulness": 1.0,
+      "latency_ms": 30,
+      "notes": "Retries: 1, Citations: 5"
+    },
+    {
+      "id": "ambiguous-02",
+      "category": "ambiguous",
+      "query": "What CI quality gates and latency targets apply to evaluation runs?",
+      "passed": true,
+      "recall_at_5": 1.0,
+      "faithfulness": 1.0,
+      "latency_ms": 15,
+      "notes": "Retries: 0, Citations: 3"
+    },
+    {
+      "id": "ambiguous-03",
+      "category": "ambiguous",
+      "query": "How does SSE keep latency feeling instant and what events are streamed?",
+      "passed": true,
+      "recall_at_5": 1.0,
+      "faithfulness": 1.0,
+      "latency_ms": 23,
+      "notes": "Retries: 0, Citations: 2"
+    },
+    {
+      "id": "unanswerable-01",
+      "category": "unanswerable",
+      "query": "What is the Stripe webhook signing secret used in Neptune billing?",
+      "passed": true,
+      "recall_at_5": 1.0,
+      "faithfulness": 1.0,
+      "latency_ms": 41,
+      "notes": "Correctly refused out-of-scope query"
+    },
+    {
+      "id": "unanswerable-02",
+      "category": "unanswerable",
+      "query": "Which Kubernetes ingress controller does the Tokyo staging cluster run in 2027?",
+      "passed": true,
+      "recall_at_5": 1.0,
+      "faithfulness": 1.0,
+      "latency_ms": 38,
+      "notes": "Correctly refused out-of-scope query"
+    }
+  ]
+}

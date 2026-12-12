@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: neptune-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-neptune}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-neptune}
+      POSTGRES_DB: ${POSTGRES_DB:-neptune}
+    ports:
+      - "5432:5432"
+    volumes:
+      - neptune_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-neptune} -d ${POSTGRES_DB:-neptune}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: neptune-backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-neptune}:${POSTGRES_PASSWORD:-neptune}@postgres:5432/${POSTGRES_DB:-neptune}
+      NEPTUNE_EVAL_ARTIFACT_PATH: /app/evals/results/latest.json
+      NEPTUNE_CORPUS_DIR: /app/corpus
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./evals:/app/evals
+      - ./corpus:/app/corpus
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    container_name: neptune-frontend
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  neptune_pgdata:
