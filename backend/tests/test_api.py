@@ -255,3 +255,21 @@ def test_capture_eval_case_endpoint(client: TestClient, tmp_path: Path, monkeypa
     assert dup.status_code == 201
     assert dup.json()["added"] is False
     assert dup.json()["dataset_size"] == 1
+
+
+def test_compare_endpoint_returns_four_rag_architectures(client: TestClient) -> None:
+    res = client.post(
+        "/api/chat/compare",
+        json={
+            "query": "What was the Q3 revenue of Acme Quantum Rockets in 1998?",
+            "scope": "all",
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    results = body["results"]
+    assert len(results) == 4
+    by_id = {r["strategy_id"]: r for r in results}
+    assert set(by_id) == {"naive_dense", "hybrid_rerank", "long_context", "agentic_rag"}
+    assert by_id["agentic_rag"]["grounded"] is False
+    assert by_id["agentic_rag"]["verdict"] == "Safely Refused"

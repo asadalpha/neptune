@@ -98,6 +98,22 @@ class BenchmarkTestCase(BaseModel):
     notes: str = ""
 
 
+class StrategyBenchmark(BaseModel):
+    id: str
+    name: str
+    description: str
+    faithfulness: float
+    recall_at_5: float
+    refusal_accuracy: float
+    p50_ttft_ms: float
+    p95_ttft_ms: float
+    p99_ttft_ms: float
+    avg_cost_usd: float
+    avg_tokens: int
+    recommended_for: str
+    tradeoff_note: str
+
+
 class BenchmarkSummary(BaseModel):
     generated_at: str
     dataset_size: int
@@ -107,7 +123,31 @@ class BenchmarkSummary(BaseModel):
     ci_gate_passed: bool
     faithfulness_threshold: float
     p99_budget_ms: float = 1800.0
+    strategies: list[StrategyBenchmark] = Field(default_factory=list)
     cases: list[BenchmarkTestCase] = Field(default_factory=list)
+
+
+class CompareRequest(BaseModel):
+    query: str = Field(..., min_length=2, max_length=2000)
+    scope: DocScope = "all"
+
+
+class CompareStrategyResult(BaseModel):
+    strategy_id: str
+    name: str
+    answer: str
+    grounded: bool
+    citations: list[CitationItem] = Field(default_factory=list)
+    conflicts: list[ConflictItem] = Field(default_factory=list)
+    latency_ms: int
+    estimated_tokens: int
+    steps: int
+    verdict: str
+
+
+class CompareResponse(BaseModel):
+    query: str
+    results: list[CompareStrategyResult]
 
 
 class EvalCaptureRequest(BaseModel):

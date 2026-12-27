@@ -1,6 +1,7 @@
 import type {
   BenchmarkSummary,
   CitationItem,
+  CompareResponse,
   ConflictItem,
   DocScope,
   DocumentItem,
@@ -61,6 +62,17 @@ export async function deleteDocument(documentId: string): Promise<void> {
 
 export async function fetchBenchmarks(): Promise<BenchmarkSummary> {
   return requestJson<BenchmarkSummary>("/api/benchmarks");
+}
+
+export async function compareRagStrategies(
+  query: string,
+  scope: DocScope = "all"
+): Promise<CompareResponse> {
+  return requestJson<CompareResponse>("/api/chat/compare", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query, scope }),
+  });
 }
 
 export async function captureEvalCase(params: {

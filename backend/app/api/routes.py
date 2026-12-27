@@ -22,6 +22,9 @@ from app.models.schemas import (
     BenchmarkSummary,
     ChatRequest,
     CitationItem,
+    CompareRequest,
+    CompareResponse,
+    CompareStrategyResult,
     ConflictItem,
     DocumentOut,
     EvalCaptureOut,
@@ -31,6 +34,7 @@ from app.models.schemas import (
     ThreadSummaryOut,
     TraceStep,
 )
+from app.services.compare import run_strategy_comparison
 from app.services.ingestion import ingest_bytes
 
 router = APIRouter(prefix="/api", tags=["neptune"])
@@ -336,3 +340,33 @@ def capture_eval_case(payload: EvalCaptureRequest) -> EvalCaptureOut:
     )
     golden_path.write_text(json.dumps(cases, indent=2) + "\n", encoding="utf-8")
     return EvalCaptureOut(id=new_id, dataset_size=len(cases), added=True)
+
+
+@router.post(
+    "/chat/compare",
+    response_model=CompareResponse,
+    dependencies=[Depends(enforce_rate_limit)],
+)
+def compare_rag_strategies(
+    payload: CompareRequest,
+    db: Annotated[Session, Depends(get_db)],
+) -> CompareResponse:
+    runs = run_strategy_comparison(db=db, query=payload.query.strip(), scope=payload.scope)
+    return CompareResponse(
+        query=payload.query.strip(),
+        results=[
+            CompareStrategyResult(
+                strategy_id=r.strategy_id,
+                name=r.name,
+                answer=r.answer,
+                grounded=r.grounded,
+                citations=[CitationItem(**c) for c in r.citations],
+                conflicts=[ConflictItem(**c) for c in r.conflicts],
+                latency_ms=r.latency_ms,
+                estimated_tokens=r.estimated_tokens,
+                steps=r.steps,
+                verdict=r.verdict,
+            )
+            for r in runs
+        ],
+    )

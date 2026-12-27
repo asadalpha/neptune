@@ -24,4 +24,5 @@ def test_agentic_rag_beats_quality_gates() -> None:
     assert agentic["p99_ttft_ms"] <= P99_LATENCY_BUDGET_MS, (
         f"p99 latency {agentic['p99_ttft_ms']}ms exceeded {P99_LATENCY_BUDGET_MS}ms budget"
     )
+    assert len(summary["strategies"]) == 4
     assert summary["ci_gate_passed"] is True

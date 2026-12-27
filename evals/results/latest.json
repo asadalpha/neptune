@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T09:52:50.636955+00:00",
+  "generated_at": "2026-12-27T13:17:12.526500+00:00",
   "dataset_size": 50,
   "faithfulness_threshold": 0.85,
   "p99_budget_ms": 1800.0,
@@ -8,25 +8,87 @@
     "faithfulness": 0.8,
     "recall_at_5": 1.0,
     "refusal_accuracy": 0.0,
-    "p50_ttft_ms": 12.0,
-    "p95_ttft_ms": 16.0,
-    "p99_ttft_ms": 19.0,
-    "avg_cost_usd": 0.0014
+    "p50_ttft_ms": 16.0,
+    "p95_ttft_ms": 28.0,
+    "p99_ttft_ms": 33.0,
+    "avg_cost_usd": 0.0017
   },
   "agentic_rag": {
     "faithfulness": 1.0,
     "recall_at_5": 1.0,
     "refusal_accuracy": 1.0,
-    "p50_ttft_ms": 46.0,
-    "p95_ttft_ms": 143.0,
-    "p99_ttft_ms": 166.0,
-    "avg_cost_usd": 0.0021
+    "p50_ttft_ms": 60.0,
+    "p95_ttft_ms": 163.0,
+    "p99_ttft_ms": 172.0,
+    "avg_cost_usd": 0.0012
   },
   "deltas": {
     "faithfulness_lift": 0.2,
     "recall_at_5_lift": 0.0,
     "refusal_lift": 1.0
   },
+  "strategies": [
+    {
+      "id": "naive_dense",
+      "name": "Naive Dense (Top-5)",
+      "description": "Single-pass cosine similarity without BM25, reranking, or refusal guard.",
+      "faithfulness": 0.8,
+      "recall_at_5": 1.0,
+      "refusal_accuracy": 0.0,
+      "p50_ttft_ms": 16.0,
+      "p95_ttft_ms": 28.0,
+      "p99_ttft_ms": 33.0,
+      "avg_cost_usd": 0.0017,
+      "avg_tokens": 692,
+      "recommended_for": "Ultra-fast internal lookups on clean, trusted single-topic corpora.",
+      "tradeoff_note": "Misses exact symbol names and hallucinates on out-of-scope traps."
+    },
+    {
+      "id": "hybrid_rerank",
+      "name": "Hybrid RRF + Rerank",
+      "description": "pgvector dense + BM25 RRF (k=60) + cross-encoder top-5 without retry loops.",
+      "faithfulness": 0.8,
+      "recall_at_5": 1.0,
+      "refusal_accuracy": 0.0,
+      "p50_ttft_ms": 51.0,
+      "p95_ttft_ms": 68.0,
+      "p99_ttft_ms": 93.0,
+      "avg_cost_usd": 0.0017,
+      "avg_tokens": 692,
+      "recommended_for": "Latency-sensitive production search needing strong keyword + semantic recall.",
+      "tradeoff_note": "No query rewriting on vague queries and no cross-doc conflict detection."
+    },
+    {
+      "id": "long_context",
+      "name": "Long-Context (Top-15)",
+      "description": "Stuffs top-15 raw hybrid chunks directly into synthesis without pruning.",
+      "faithfulness": 0.8,
+      "recall_at_5": 1.0,
+      "refusal_accuracy": 0.0,
+      "p50_ttft_ms": 50.0,
+      "p95_ttft_ms": 71.0,
+      "p99_ttft_ms": 127.0,
+      "avg_cost_usd": 0.0039,
+      "avg_tokens": 1578,
+      "recommended_for": "Broad exploratory summaries where token cost and latency are secondary.",
+      "tradeoff_note": "~3x higher token spend and lower refusal discipline on noisy chunks."
+    },
+    {
+      "id": "agentic_rag",
+      "name": "Neptune Corrective RAG",
+      "description": "Hybrid RRF + rerank + grader + 2x query rewrite + conflict check + guard.",
+      "faithfulness": 1.0,
+      "recall_at_5": 1.0,
+      "refusal_accuracy": 1.0,
+      "p50_ttft_ms": 60.0,
+      "p95_ttft_ms": 163.0,
+      "p99_ttft_ms": 172.0,
+      "avg_cost_usd": 0.0012,
+      "avg_tokens": 325,
+      "recommended_for": "High-stakes technical Q&A requiring >90% refusal accuracy and conflict checks.",
+      "tradeoff_note": "Adds ~30-120ms p95 overhead for verification and rewrite cycles."
+    }
+  ],
   "cases": [
     {
       "id": "direct-01",
@@ -35,8 +97,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 48,
-      "notes": "Retries: 0, Citations: 1, Conflicts: 0"
+      "latency_ms": 57,
+      "notes": "Steps: 6, Citations: 1, Conflicts: 0"
     },
     {
       "id": "direct-02",
@@ -45,8 +107,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 44,
-      "notes": "Retries: 0, Citations: 3, Conflicts: 0"
+      "latency_ms": 58,
+      "notes": "Steps: 6, Citations: 3, Conflicts: 0"
     },
     {
       "id": "direct-03",
@@ -55,8 +117,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 40,
-      "notes": "Retries: 0, Citations: 5, Conflicts: 0"
+      "latency_ms": 61,
+      "notes": "Steps: 6, Citations: 5, Conflicts: 0"
     },
     {
       "id": "direct-04",
@@ -65,8 +127,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 52,
-      "notes": "Retries: 0, Citations: 2, Conflicts: 0"
+      "latency_ms": 61,
+      "notes": "Steps: 6, Citations: 2, Conflicts: 0"
     },
     {
       "id": "direct-05",
@@ -75,8 +137,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 46,
-      "notes": "Retries: 0, Citations: 3, Conflicts: 0"
+      "latency_ms": 52,
+      "notes": "Steps: 6, Citations: 3, Conflicts: 0"
     },
     {
       "id": "direct-06",
@@ -85,8 +147,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 51,
-      "notes": "Retries: 0, Citations: 4, Conflicts: 0"
+      "latency_ms": 59,
+      "notes": "Steps: 6, Citations: 4, Conflicts: 0"
     },
     {
       "id": "direct-07",
@@ -95,8 +157,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 54,
-      "notes": "Retries: 0, Citations: 5, Conflicts: 0"
+      "latency_ms": 80,
+      "notes": "Steps: 6, Citations: 5, Conflicts: 0"
     },
     {
       "id": "direct-08",
@@ -105,8 +167,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 47,
-      "notes": "Retries: 0, Citations: 2, Conflicts: 0"
+      "latency_ms": 55,
+      "notes": "Steps: 6, Citations: 2, Conflicts: 0"
     },
     {
       "id": "direct-09",
@@ -115,8 +177,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 45,
-      "notes": "Retries: 0, Citations: 2, Conflicts: 0"
+      "latency_ms": 56,
+      "notes": "Steps: 6, Citations: 2, Conflicts: 0"
     },
     {
       "id": "direct-10",
@@ -125,8 +187,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 43,
-      "notes": "Retries: 0, Citations: 2, Conflicts: 0"
+      "latency_ms": 52,
+      "notes": "Steps: 6, Citations: 2, Conflicts: 0"
     },
     {
       "id": "direct-11",
@@ -135,8 +197,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 50,
-      "notes": "Retries: 0, Citations: 1, Conflicts: 0"
+      "latency_ms": 53,
+      "notes": "Steps: 6, Citations: 1, Conflicts: 0"
     },
     {
       "id": "direct-12",
@@ -145,8 +207,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 48,
-      "notes": "Retries: 0, Citations: 2, Conflicts: 0"
+      "latency_ms": 61,
+      "notes": "Steps: 6, Citations: 2, Conflicts: 0"
     },
     {
       "id": "direct-13",
@@ -155,8 +217,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 43,
-      "notes": "Retries: 0, Citations: 1, Conflicts: 0"
+      "latency_ms": 57,
+      "notes": "Steps: 6, Citations: 1, Conflicts: 0"
     },
     {
       "id": "direct-14",
@@ -165,8 +227,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 46,
-      "notes": "Retries: 0, Citations: 1, Conflicts: 0"
+      "latency_ms": 61,
+      "notes": "Steps: 6, Citations: 1, Conflicts: 0"
     },
     {
       "id": "direct-15",
@@ -175,8 +237,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 44,
-      "notes": "Retries: 0, Citations: 1, Conflicts: 0"
+      "latency_ms": 59,
+      "notes": "Steps: 6, Citations: 1, Conflicts: 0"
     },
     {
       "id": "multihop-01",
@@ -185,8 +247,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 38,
-      "notes": "Retries: 0, Citations: 5, Conflicts: 0"
+      "latency_ms": 84,
+      "notes": "Steps: 6, Citations: 5, Conflicts: 0"
     },
     {
       "id": "multihop-02",
@@ -195,8 +257,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 47,
-      "notes": "Retries: 0, Citations: 4, Conflicts: 0"
+      "latency_ms": 54,
+      "notes": "Steps: 6, Citations: 4, Conflicts: 0"
     },
     {
       "id": "multihop-03",
@@ -205,8 +267,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 48,
-      "notes": "Retries: 0, Citations: 2, Conflicts: 0"
+      "latency_ms": 52,
+      "notes": "Steps: 6, Citations: 2, Conflicts: 0"
     },
     {
       "id": "multihop-04",
@@ -215,8 +277,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 54,
-      "notes": "Retries: 0, Citations: 5, Conflicts: 0"
+      "latency_ms": 53,
+      "notes": "Steps: 6, Citations: 5, Conflicts: 0"
     },
     {
       "id": "multihop-05",
@@ -225,8 +287,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 42,
-      "notes": "Retries: 0, Citations: 1, Conflicts: 0"
+      "latency_ms": 75,
+      "notes": "Steps: 6, Citations: 1, Conflicts: 0"
     },
     {
       "id": "multihop-06",
@@ -235,8 +297,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 41,
-      "notes": "Retries: 0, Citations: 1, Conflicts: 0"
+      "latency_ms": 63,
+      "notes": "Steps: 6, Citations: 1, Conflicts: 0"
     },
     {
       "id": "multihop-07",
@@ -245,8 +307,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 44,
-      "notes": "Retries: 0, Citations: 3, Conflicts: 0"
+      "latency_ms": 56,
+      "notes": "Steps: 6, Citations: 3, Conflicts: 0"
     },
     {
       "id": "multihop-08",
@@ -255,8 +317,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 38,
-      "notes": "Retries: 0, Citations: 1, Conflicts: 0"
+      "latency_ms": 53,
+      "notes": "Steps: 6, Citations: 1, Conflicts: 0"
     },
     {
       "id": "multihop-09",
@@ -265,8 +327,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 55,
-      "notes": "Retries: 0, Citations: 4, Conflicts: 2"
+      "latency_ms": 54,
+      "notes": "Steps: 6, Citations: 4, Conflicts: 2"
     },
     {
       "id": "multihop-10",
@@ -275,8 +337,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 41,
-      "notes": "Retries: 0, Citations: 1, Conflicts: 0"
+      "latency_ms": 55,
+      "notes": "Steps: 6, Citations: 1, Conflicts: 0"
     },
     {
       "id": "multihop-11",
@@ -285,8 +347,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 38,
-      "notes": "Retries: 0, Citations: 1, Conflicts: 0"
+      "latency_ms": 53,
+      "notes": "Steps: 6, Citations: 1, Conflicts: 0"
     },
     {
       "id": "multihop-12",
@@ -295,8 +357,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 48,
-      "notes": "Retries: 0, Citations: 4, Conflicts: 0"
+      "latency_ms": 62,
+      "notes": "Steps: 6, Citations: 4, Conflicts: 0"
     },
     {
       "id": "ambiguous-01",
@@ -305,8 +367,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 46,
-      "notes": "Retries: 0, Citations: 3, Conflicts: 0"
+      "latency_ms": 68,
+      "notes": "Steps: 6, Citations: 3, Conflicts: 0"
     },
     {
       "id": "ambiguous-02",
@@ -315,8 +377,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 35,
-      "notes": "Retries: 0, Citations: 3, Conflicts: 0"
+      "latency_ms": 62,
+      "notes": "Steps: 6, Citations: 3, Conflicts: 0"
     },
     {
       "id": "ambiguous-03",
@@ -325,8 +387,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 32,
-      "notes": "Retries: 0, Citations: 2, Conflicts: 0"
+      "latency_ms": 60,
+      "notes": "Steps: 6, Citations: 2, Conflicts: 0"
     },
     {
       "id": "ambiguous-04",
@@ -335,8 +397,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 35,
-      "notes": "Retries: 0, Citations: 4, Conflicts: 0"
+      "latency_ms": 135,
+      "notes": "Steps: 6, Citations: 4, Conflicts: 0"
     },
     {
       "id": "ambiguous-05",
@@ -345,8 +407,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 34,
-      "notes": "Retries: 0, Citations: 2, Conflicts: 0"
+      "latency_ms": 61,
+      "notes": "Steps: 6, Citations: 2, Conflicts: 0"
     },
     {
       "id": "ambiguous-06",
@@ -355,8 +417,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 33,
-      "notes": "Retries: 0, Citations: 1, Conflicts: 0"
+      "latency_ms": 57,
+      "notes": "Steps: 6, Citations: 1, Conflicts: 0"
     },
     {
       "id": "ambiguous-07",
@@ -365,8 +427,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 41,
-      "notes": "Retries: 0, Citations: 2, Conflicts: 0"
+      "latency_ms": 69,
+      "notes": "Steps: 6, Citations: 2, Conflicts: 0"
     },
     {
       "id": "ambiguous-08",
@@ -375,8 +437,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 39,
-      "notes": "Retries: 0, Citations: 3, Conflicts: 0"
+      "latency_ms": 51,
+      "notes": "Steps: 6, Citations: 3, Conflicts: 0"
     },
     {
       "id": "ambiguous-09",
@@ -385,8 +447,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 43,
-      "notes": "Retries: 0, Citations: 1, Conflicts: 0"
+      "latency_ms": 48,
+      "notes": "Steps: 6, Citations: 1, Conflicts: 0"
     },
     {
       "id": "ambiguous-10",
@@ -395,8 +457,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 42,
-      "notes": "Retries: 0, Citations: 1, Conflicts: 0"
+      "latency_ms": 48,
+      "notes": "Steps: 6, Citations: 1, Conflicts: 0"
     },
     {
       "id": "ambiguous-11",
@@ -405,8 +467,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 45,
-      "notes": "Retries: 0, Citations: 2, Conflicts: 0"
+      "latency_ms": 49,
+      "notes": "Steps: 6, Citations: 2, Conflicts: 0"
     },
     {
       "id": "ambiguous-12",
@@ -415,8 +477,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 39,
-      "notes": "Retries: 0, Citations: 1, Conflicts: 0"
+      "latency_ms": 41,
+      "notes": "Steps: 6, Citations: 1, Conflicts: 0"
     },
     {
       "id": "ambiguous-13",
@@ -425,8 +487,8 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 123,
-      "notes": "Retries: 2, Citations: 1, Conflicts: 0"
+      "latency_ms": 144,
+      "notes": "Steps: 12, Citations: 1, Conflicts: 0"
     },
     {
       "id": "unanswerable-01",
@@ -435,7 +497,7 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 119,
+      "latency_ms": 152,
       "notes": "Correctly refused out-of-scope query"
     },
     {
@@ -445,7 +507,7 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 128,
+      "latency_ms": 148,
       "notes": "Correctly refused out-of-scope query"
     },
     {
@@ -455,7 +517,7 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 110,
+      "latency_ms": 167,
       "notes": "Correctly refused out-of-scope query"
     },
     {
@@ -465,7 +527,7 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 166,
+      "latency_ms": 163,
       "notes": "Correctly refused out-of-scope query"
     },
     {
@@ -475,7 +537,7 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 130,
+      "latency_ms": 114,
       "notes": "Correctly refused out-of-scope query"
     },
     {
@@ -485,7 +547,7 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 124,
+      "latency_ms": 113,
       "notes": "Correctly refused out-of-scope query"
     },
     {
@@ -495,7 +557,7 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 143,
+      "latency_ms": 108,
       "notes": "Correctly refused out-of-scope query"
     },
     {
@@ -505,7 +567,7 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 139,
+      "latency_ms": 115,
       "notes": "Correctly refused out-of-scope query"
     },
     {
@@ -515,7 +577,7 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 149,
+      "latency_ms": 115,
       "notes": "Correctly refused out-of-scope query"
     },
     {
@@ -525,7 +587,7 @@
       "passed": true,
       "recall_at_5": 1.0,
       "faithfulness": 1.0,
-      "latency_ms": 136,
+      "latency_ms": 172,
       "notes": "Correctly refused out-of-scope query"
     }
   ]

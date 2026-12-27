@@ -93,6 +93,22 @@ export interface BenchmarkTestCase {
   notes: string;
 }
 
+export interface StrategyBenchmark {
+  id: string;
+  name: string;
+  description: string;
+  faithfulness: number;
+  recall_at_5: number;
+  refusal_accuracy: number;
+  p50_ttft_ms: number;
+  p95_ttft_ms: number;
+  p99_ttft_ms: number;
+  avg_cost_usd: number;
+  avg_tokens: number;
+  recommended_for: string;
+  tradeoff_note: string;
+}
+
 export interface BenchmarkSummary {
   generated_at: string;
   dataset_size: number;
@@ -122,5 +138,24 @@ export interface BenchmarkSummary {
     recall_at_5_lift: number;
     refusal_lift: number;
   };
+  strategies?: StrategyBenchmark[];
   cases: BenchmarkTestCase[];
+}
+
+export interface CompareStrategyResult {
+  strategy_id: string;
+  name: string;
+  answer: string;
+  grounded: boolean;
+  citations: CitationItem[];
+  conflicts: ConflictItem[];
+  latency_ms: number;
+  estimated_tokens: number;
+  steps: number;
+  verdict: string;
+}
+
+export interface CompareResponse {
+  query: string;
+  results: CompareStrategyResult[];
 }
