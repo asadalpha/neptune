@@ -29,14 +29,20 @@ class Settings(BaseSettings):
     openai_embedding_model: str = "text-embedding-3-small"
     embedding_dim: int = 1536
 
+    ollama_base_url: str | None = None
+    ollama_chat_model: str = "llama3.2"
+    ollama_embedding_model: str = "nomic-embed-text"
+
     tavily_api_key: str | None = None
 
-    neptune_engine_mode: Literal["auto", "local", "openai"] = "auto"
+    neptune_engine_mode: Literal["auto", "local", "openai", "ollama"] = "auto"
+    neptune_embed_provider: Literal["auto", "local", "openai", "ollama", "fastembed"] = "auto"
     neptune_rate_limit_per_min: int = 30
     neptune_cors_origins: str = "http://localhost:3000"
 
     neptune_corpus_dir: Path = REPO_ROOT / "corpus"
     neptune_eval_artifact_path: Path = REPO_ROOT / "evals" / "results" / "latest.json"
+    neptune_golden_dataset_path: Path = REPO_ROOT / "evals" / "golden_dataset.json"
 
     max_rewrite_retries: int = 2
     relevance_pass_threshold: float = 0.40
@@ -55,6 +61,14 @@ class Settings(BaseSettings):
         if self.neptune_engine_mode == "openai":
             return bool(self.openai_api_key)
         return bool(self.openai_api_key)
+
+    @property
+    def use_ollama(self) -> bool:
+        if self.neptune_engine_mode == "ollama":
+            return bool(self.ollama_base_url)
+        if self.neptune_engine_mode == "auto" and not self.openai_api_key:
+            return bool(self.ollama_base_url)
+        return False
 
     @property
     def is_postgres(self) -> bool:

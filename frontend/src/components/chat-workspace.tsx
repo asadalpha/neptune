@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Check, Copy, FileText, Globe, Layers, Plus, X, Zap } from "lucide-react";
+import { BookmarkPlus, Check, Copy, FileText, Globe, Layers, Plus, X, Zap } from "lucide-react";
 import { CitationDrawer } from "@/components/citation-drawer";
 import { ExecutionTracePill } from "@/components/execution-trace-pill";
 import { MarkdownAnswer } from "@/components/markdown-answer";
@@ -27,6 +27,7 @@ interface ChatWorkspaceProps {
   onSendQuery: (query: string) => void;
   onUploadFile: (file: File) => Promise<void>;
   onInspectCitation: (citation: CitationItem, all: CitationItem[]) => void;
+  onCaptureEval?: (msgIndex: number, assistantMsg: ChatMessage) => Promise<void>;
 }
 
 export function ChatWorkspace({
@@ -41,11 +42,13 @@ export function ChatWorkspace({
   onSendQuery,
   onUploadFile,
   onInspectCitation,
+  onCaptureEval,
 }: ChatWorkspaceProps) {
   const [input, setInput] = useState("");
   const [focused, setFocused] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [savedEvalIds, setSavedEvalIds] = useState<Set<string>>(new Set());
   const [mobileCitation, setMobileCitation] = useState<{
     item: CitationItem;
     all: CitationItem[];
@@ -132,7 +135,7 @@ export function ChatWorkspace({
           </div>
         ) : (
           <div className="mx-auto w-full max-w-[740px] space-y-7 pb-4">
-            {messages.map((msg) => (
+            {messages.map((msg, msgIdx) => (
               <div key={msg.id}>
                 {msg.role === "user" ? (
                   <div className="flex justify-end">
@@ -148,6 +151,7 @@ export function ChatWorkspace({
                       liveStatusLabel={msg.liveStatusLabel}
                       grounded={msg.grounded}
                       totalLatencyMs={msg.total_latency_ms}
+                      conflictCount={msg.conflicts?.length ?? 0}
                     />
 
                     {msg.content ? (
@@ -182,23 +186,48 @@ export function ChatWorkspace({
                           ))}
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => void handleCopyAnswer(msg.id, msg.content)}
-                          className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] px-2.5 py-1 text-[11px] text-zinc-400 transition-colors hover:border-white/20 hover:text-zinc-100 cursor-pointer"
-                        >
-                          {copiedId === msg.id ? (
-                            <>
-                              <Check className="h-3 w-3 text-emerald-400" />
-                              <span className="text-emerald-400">Copied</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3 w-3" />
-                              <span>Copy</span>
-                            </>
+                        <div className="flex items-center gap-1.5">
+                          {onCaptureEval && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await onCaptureEval(msgIdx, msg);
+                                setSavedEvalIds((prev) => new Set(prev).add(msg.id));
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] px-2.5 py-1 text-[11px] text-zinc-400 transition-colors hover:border-[#FF3D00]/40 hover:text-zinc-100 cursor-pointer"
+                            >
+                              {savedEvalIds.has(msg.id) ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-400" />
+                                  <span className="text-emerald-400">Saved Eval</span>
+                                </>
+                              ) : (
+                                <>
+                                  <BookmarkPlus className="h-3 w-3" />
+                                  <span>Save Eval</span>
+                                </>
+                              )}
+                            </button>
                           )}
-                        </button>
+
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyAnswer(msg.id, msg.content)}
+                            className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] px-2.5 py-1 text-[11px] text-zinc-400 transition-colors hover:border-white/20 hover:text-zinc-100 cursor-pointer"
+                          >
+                            {copiedId === msg.id ? (
+                              <>
+                                <Check className="h-3 w-3 text-emerald-400" />
+                                <span className="text-emerald-400">Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>

@@ -8,6 +8,7 @@ import { KnowledgeBaseView } from "@/components/knowledge-base-view";
 import { RightRail, type RightRailTab } from "@/components/right-rail";
 import { type ActiveView, Sidebar } from "@/components/sidebar";
 import {
+  captureEvalCase,
   deleteDocument,
   deleteThread,
   fetchDocuments,
@@ -19,6 +20,7 @@ import {
 import type {
   ChatMessage,
   CitationItem,
+  ConflictItem,
   DocScope,
   DocumentItem,
   ThreadSummary,
@@ -51,6 +53,9 @@ export default function HomePage() {
     null
   );
   const [inspectorCitations, setInspectorCitations] = useState<CitationItem[]>(
+    []
+  );
+  const [inspectorConflicts, setInspectorConflicts] = useState<ConflictItem[]>(
     []
   );
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -106,6 +111,7 @@ export default function HomePage() {
       role: m.role,
       content: m.content,
       citations: m.citations,
+      conflicts: m.conflicts ?? [],
       trace: m.trace,
       grounded: m.grounded,
       total_latency_ms: m.total_latency_ms,
@@ -115,6 +121,7 @@ export default function HomePage() {
       .reverse()
       .find((m) => m.role === "assistant");
     setInspectorCitations(lastAssistant?.citations ?? []);
+    setInspectorConflicts(lastAssistant?.conflicts ?? []);
     setSelectedCitation(lastAssistant?.citations[0] ?? null);
   };
 
@@ -125,6 +132,7 @@ export default function HomePage() {
     setMessages([]);
     setSelectedCitation(null);
     setInspectorCitations([]);
+    setInspectorConflicts([]);
     setRightTab("prompts");
   };
 
@@ -214,6 +222,17 @@ export default function HomePage() {
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === assistantMsgId ? { ...m, citations: items } : m
+              )
+            );
+          },
+          onConflicts: (items) => {
+            setInspectorConflicts(items);
+            if (items.length > 0) {
+              setRightTab("sources");
+            }
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantMsgId ? { ...m, conflicts: items } : m
               )
             );
           },
@@ -373,6 +392,23 @@ export default function HomePage() {
               setSelectedCitation(item);
               setRightTab("sources");
             }}
+            onCaptureEval={async (msgIndex, assistantMsg) => {
+              const prevUser = [...messages.slice(0, msgIndex)]
+                .reverse()
+                .find((m) => m.role === "user");
+              if (!prevUser) return;
+              const topCitation = assistantMsg.citations[0];
+              const matchedDoc = topCitation?.document_id
+                ? documents.find((d) => d.id === topCitation.document_id)
+                : undefined;
+              await captureEvalCase({
+                query: prevUser.content,
+                category: assistantMsg.grounded ? "direct_lookup" : "unanswerable",
+                expected_doc: matchedDoc?.filename ?? null,
+                expected_keywords: [],
+                should_refuse: !assistantMsg.grounded,
+              });
+            }}
           />
         )}
 
@@ -398,6 +434,7 @@ export default function HomePage() {
         selectedCitation={selectedCitation}
         allCitations={inspectorCitations}
         onSelectCitation={setSelectedCitation}
+        conflicts={inspectorConflicts}
         latestTrace={latestAssistantTrace}
       />
 

@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import time
 from datetime import UTC, datetime
 
 from app.core.config import REPO_ROOT
 from app.db.session import get_engine, get_session_factory, init_db, reset_engine
 from app.graph.engine import run_neptune_pipeline
-from app.services.embeddings import cosine_similarity, embed_texts
+from app.services.embeddings import cosine_similarity, embed_texts, tokenize
 from app.services.ingestion import seed_default_corpus
 from app.services.llm import REFUSAL_MESSAGE, synthesize_answer
 
@@ -24,6 +25,30 @@ def _percentile(values: list[int], pct: float) -> float:
     ordered = sorted(values)
     idx = min(len(ordered) - 1, max(0, math.ceil(pct * len(ordered)) - 1))
     return float(ordered[idx])
+
+
+def _claim_entailment(answer: str, citations: list[dict]) -> float:
+    """RAGAS-style atomic sentence entailment ratio against cited context."""
+    if not answer or not citations:
+        return 0.0
+    claims = [
+        c.strip()
+        for c in re.split(r"\n+|(?<=[.!?])\s+", re.sub(r"\[\d+\]", "", answer))
+        if len(c.strip()) > 15 and not c.strip().startswith(">")
+    ]
+    if not claims:
+        return 0.0
+    ev_tokens = set()
+    for cit in citations:
+        ev_tokens.update(tokenize(str(cit.get("content", ""))))
+    if not ev_tokens:
+        return 0.0
+    supported = 0
+    for claim in claims:
+        c_tokens = set(tokenize(claim))
+        if c_tokens and (len(c_tokens & ev_tokens) / len(c_tokens)) >= 0.45:
+            supported += 1
+    return supported / len(claims)
 
 
 def run_evaluation(write_artifact: bool = True) -> dict:
@@ -145,13 +170,15 @@ def run_evaluation(write_artifact: bool = True) -> dict:
                 ans_lower = ag_answer.lower()
                 kw_matches = sum(1 for kw in expected_keywords if kw in ans_lower)
                 kw_score = kw_matches / max(len(expected_keywords), 1)
-                faithful = ag_grounded and kw_score >= 0.5
+                entailment = _claim_entailment(ag_answer, ag_citations)
+                faithful = ag_grounded and kw_score >= 0.5 and entailment >= 0.5
                 if faithful:
                     agentic_faithful += 1
 
                 notes = (
                     f"Retries: {state.get('retry_count', 0)}, "
-                    f"Citations: {len(ag_citations)}"
+                    f"Citations: {len(ag_citations)}, "
+                    f"Conflicts: {len(state.get('conflicts', []))}"
                 )
                 case_results.append(
                     {

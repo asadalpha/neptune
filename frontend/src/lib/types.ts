@@ -21,11 +21,22 @@ export interface TraceStep {
   detail: Record<string, unknown>;
 }
 
+export interface ConflictItem {
+  topic: string;
+  source_a: number;
+  title_a: string;
+  claim_a: string;
+  source_b: number;
+  title_b: string;
+  claim_b: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   citations: CitationItem[];
+  conflicts?: ConflictItem[];
   trace: TraceStep[];
   grounded: boolean;
   total_latency_ms: number;
@@ -52,6 +63,7 @@ export interface ThreadDetail {
     role: "user" | "assistant";
     content: string;
     citations: CitationItem[];
+    conflicts?: ConflictItem[];
     trace: TraceStep[];
     grounded: boolean;
     total_latency_ms: number;

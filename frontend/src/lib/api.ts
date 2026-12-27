@@ -1,6 +1,7 @@
 import type {
   BenchmarkSummary,
   CitationItem,
+  ConflictItem,
   DocScope,
   DocumentItem,
   ThreadDetail,
@@ -62,11 +63,26 @@ export async function fetchBenchmarks(): Promise<BenchmarkSummary> {
   return requestJson<BenchmarkSummary>("/api/benchmarks");
 }
 
+export async function captureEvalCase(params: {
+  query: string;
+  category?: "direct_lookup" | "multi_hop" | "ambiguous" | "unanswerable";
+  expected_doc?: string | null;
+  expected_keywords?: string[];
+  should_refuse?: boolean;
+}): Promise<{ id: string; dataset_size: number; added: boolean }> {
+  return requestJson("/api/evals/capture", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+}
+
 export interface StreamCallbacks {
   onThread?: (threadId: string) => void;
   onNodeStart?: (payload: { node: string; label: string }) => void;
   onNodeEnd?: (step: TraceStep) => void;
   onCitations?: (items: CitationItem[]) => void;
+  onConflicts?: (items: ConflictItem[]) => void;
   onToken?: (text: string) => void;
   onDone?: (payload: {
     thread_id: string;
@@ -147,6 +163,9 @@ export async function streamChat(
           break;
         case "citations":
           callbacks.onCitations?.(parsed.items ?? []);
+          break;
+        case "conflicts":
+          callbacks.onConflicts?.(parsed.items ?? []);
           break;
         case "token":
           callbacks.onToken?.(parsed.text ?? "");

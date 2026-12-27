@@ -14,6 +14,8 @@ from app.models.schemas import DocScope
 from app.services.llm import (
     REFUSAL_MESSAGE,
     classify_route,
+    contextualize_query,
+    detect_conflicts,
     grade_chunks,
     rewrite_query,
     search_web_tavily,
@@ -65,8 +67,10 @@ def _router_node(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
     t0 = time.perf_counter()
     _emit(config, "node_start", {"node": "router", "label": "Routing query..."})
 
+    chat_history = state.get("chat_history", [])
+    resolved_query = contextualize_query(state["query"], chat_history)
     route = classify_route(
-        state["query"],
+        resolved_query,
         state.get("web_fallback_enabled", True),
         document_id=state.get("document_id"),
     )
@@ -76,13 +80,16 @@ def _router_node(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
         "label": f"Routed to {route.replace('_', ' ')}",
         "status": "completed",
         "latency_ms": latency_ms,
-        "detail": {"route": route},
+        "detail": {
+            "route": route,
+            "contextualized_query": resolved_query if resolved_query != state["query"] else None,
+        },
     }
     _emit(config, "node_end", step)
 
     trace = list(state.get("trace", []))
     trace.append(step)
-    return {"route": route, "active_query": state["query"], "trace": trace}
+    return {"route": route, "active_query": resolved_query, "trace": trace}
 
 
 def _retrieve_node(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
@@ -191,7 +198,7 @@ def _rewrite_node(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
         },
     )
 
-    rewritten = rewrite_query(state["query"], attempt=next_attempt)
+    rewritten = rewrite_query(state.get("active_query") or state["query"], attempt=next_attempt)
     latency_ms = max(1, int((time.perf_counter() - t0) * 1000))
     history = list(state.get("rewritten_queries", []))
     history.append(rewritten)
@@ -250,6 +257,50 @@ def _web_search_node(state: AgentState, config: RunnableConfig) -> dict[str, Any
     return {"citations": citations, "trace": trace}
 
 
+def _conflict_check_node(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
+    t0 = time.perf_counter()
+    _emit(
+        config,
+        "node_start",
+        {"node": "conflict_check", "label": "Checking cross-doc consistency..."},
+    )
+
+    graded = state.get("graded_chunks", [])
+    evidence = [
+        {
+            "index": idx,
+            "chunk_id": item["chunk_id"],
+            "document_id": item["document_id"],
+            "title": item["title"],
+            "section": item["section"],
+            "content": item["content"],
+            "score": round(float(item["rerank_score"]), 4),
+            "source_type": "internal_doc",
+            "url": None,
+        }
+        for idx, item in enumerate(graded, start=1)
+    ]
+    conflicts = detect_conflicts(state.get("active_query") or state["query"], evidence)
+    latency_ms = max(1, int((time.perf_counter() - t0) * 1000))
+    label = (
+        f"Detected {len(conflicts)} cross-doc conflict(s)"
+        if conflicts
+        else "No cross-doc conflicts found"
+    )
+    step = {
+        "node": "conflict_check",
+        "label": label,
+        "status": "completed",
+        "latency_ms": latency_ms,
+        "detail": {"conflict_count": len(conflicts)},
+    }
+    _emit(config, "node_end", step)
+
+    trace = list(state.get("trace", []))
+    trace.append(step)
+    return {"citations": evidence, "conflicts": conflicts, "trace": trace}
+
+
 def _generate_node(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
     t0 = time.perf_counter()
     _emit(config, "node_start", {"node": "generate", "label": "Synthesizing cited answer..."})
@@ -280,10 +331,26 @@ def _generate_node(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
                 for idx, item in enumerate(graded, start=1)
             ]
         answer = synthesize_answer(
-            state["query"],
+            state.get("active_query") or state["query"],
             citations,
             explain_mode=(route == "explain_doc"),
+            chat_history=state.get("chat_history"),
         )
+        conflicts = state.get("conflicts", [])
+        if conflicts and answer.strip() != REFUSAL_MESSAGE:
+            conflict_lines = []
+            for c in conflicts:
+                val_a = c["claim_a"].split(" (", 1)[0]
+                val_b = c["claim_b"].split(" (", 1)[0]
+                conflict_lines.append(
+                    f"- **{c['topic']} conflict:** [{c['source_a']}] states "
+                    f"`{val_a}` vs. [{c['source_b']}] states `{val_b}`."
+                )
+            answer = (
+                f"{answer}\n\n"
+                "> **Cross-Document Conflict Detected:** Sources disagree on values below.\n\n"
+                + "\n".join(conflict_lines)
+            )
 
     latency_ms = max(1, int((time.perf_counter() - t0) * 1000))
     step = {
@@ -361,14 +428,14 @@ def _route_after_grader(state: AgentState) -> str:
         or (passed >= 1 and top_score >= 0.46)
     )
     if has_enough:
-        return "generate"
+        return "conflict_check"
 
     if state.get("retry_count", 0) < settings.max_rewrite_retries:
         return "rewrite"
 
     # After exhausting retries, synthesize if we recovered at least 1 graded chunk
     if passed >= 1:
-        return "generate"
+        return "conflict_check"
 
     if state.get("web_fallback_enabled", True):
         return "web_search"
@@ -381,6 +448,7 @@ def build_neptune_graph():
     builder.add_node("retrieve", _retrieve_node)
     builder.add_node("grader", _grader_node)
     builder.add_node("rewrite", _rewrite_node)
+    builder.add_node("conflict_check", _conflict_check_node)
     builder.add_node("web_search", _web_search_node)
     builder.add_node("generate", _generate_node)
     builder.add_node("guard", _guard_node)
@@ -396,13 +464,14 @@ def build_neptune_graph():
         "grader",
         _route_after_grader,
         {
-            "generate": "generate",
+            "conflict_check": "conflict_check",
             "rewrite": "rewrite",
             "web_search": "web_search",
             "guard": "guard",
         },
     )
     builder.add_edge("rewrite", "retrieve")
+    builder.add_edge("conflict_check", "generate")
     builder.add_edge("web_search", "generate")
     builder.add_edge("generate", "guard")
     builder.add_edge("guard", END)
@@ -418,12 +487,14 @@ def run_neptune_pipeline(
     query: str,
     scope: DocScope = "all",
     document_id: str | None = None,
+    chat_history: list[dict[str, str]] | None = None,
     web_fallback_enabled: bool = True,
     event_sink: EventSink | None = None,
 ) -> AgentState:
     initial_state: AgentState = {
         "query": query,
         "active_query": query,
+        "chat_history": chat_history or [],
         "rewritten_queries": [],
         "scope": scope,
         "document_id": document_id,
@@ -432,6 +503,7 @@ def run_neptune_pipeline(
         "candidates": [],
         "graded_chunks": [],
         "citations": [],
+        "conflicts": [],
         "trace": [],
     }
     config: RunnableConfig = {

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
 
@@ -46,28 +46,97 @@ class WebResult:
     score: float
 
 
-def _openai_chat(system_prompt: str, user_prompt: str, temperature: float = 0.0) -> str | None:
+FOLLOWUP_PRONOUNS = frozenset(
+    {"it", "its", "they", "them", "their", "this", "that", "those", "these", "there"}
+)
+
+
+def _chat_completion(
+    system_prompt: str,
+    user_prompt: str,
+    history: list[dict[str, str]] | None = None,
+    temperature: float = 0.0,
+) -> str | None:
     settings = get_settings()
-    if not (settings.use_openai and settings.openai_api_key):
-        return None
-    try:
-        with httpx.Client(timeout=25.0) as client:
-            resp = client.post(
-                "https://api.openai.com/v1/chat/completions",
-                headers={"Authorization": f"Bearer {settings.openai_api_key}"},
-                json={
-                    "model": settings.openai_chat_model,
-                    "temperature": temperature,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                },
-            )
-            resp.raise_for_status()
-            return resp.json()["choices"][0]["message"]["content"].strip()
-    except Exception:
-        return None
+    messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
+    if history:
+        for msg in history[-6:]:
+            role = msg.get("role")
+            content = msg.get("content", "")
+            if role in {"user", "assistant"} and content:
+                messages.append({"role": role, "content": content[:1200]})
+    messages.append({"role": "user", "content": user_prompt})
+
+    if settings.use_openai and settings.openai_api_key:
+        try:
+            with httpx.Client(timeout=25.0) as client:
+                resp = client.post(
+                    "https://api.openai.com/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {settings.openai_api_key}"},
+                    json={
+                        "model": settings.openai_chat_model,
+                        "temperature": temperature,
+                        "messages": messages,
+                    },
+                )
+                resp.raise_for_status()
+                return resp.json()["choices"][0]["message"]["content"].strip()
+        except Exception:
+            return None
+
+    if settings.use_ollama and settings.ollama_base_url:
+        try:
+            base = settings.ollama_base_url.rstrip("/")
+            with httpx.Client(timeout=35.0) as client:
+                resp = client.post(
+                    f"{base}/api/chat",
+                    json={
+                        "model": settings.ollama_chat_model,
+                        "stream": False,
+                        "options": {"temperature": temperature},
+                        "messages": messages,
+                    },
+                )
+                resp.raise_for_status()
+                return resp.json()["message"]["content"].strip()
+        except Exception:
+            return None
+
+    return None
+
+
+def contextualize_query(query: str, chat_history: list[dict[str, str]] | None = None) -> str:
+    """Resolves follow-up pronouns and shorthand using prior turns."""
+    if not chat_history:
+        return query
+
+    prior_users = [
+        m["content"] for m in chat_history if m.get("role") == "user" and m.get("content")
+    ]
+    if not prior_users:
+        return query
+
+    words = re.findall(r"[a-z0-9_]+", query.lower())
+    needs_context = len(words) <= 7 or any(w in FOLLOWUP_PRONOUNS for w in words)
+    if not needs_context:
+        return query
+
+    llm_out = _chat_completion(
+        "Rewrite the user's follow-up question into a standalone search query using the "
+        "conversation history. Return ONLY the standalone query.",
+        f"Latest follow-up: {query}",
+        history=chat_history[-4:],
+    )
+    if llm_out:
+        return llm_out.strip().strip('"')
+
+    # Deterministic carry-over: append core topic tokens from the previous user turn
+    last_topic_tokens = tokenize(prior_users[-1])[:6]
+    current_set = set(tokenize(query))
+    carry = [t for t in last_topic_tokens if t not in current_set]
+    if not carry:
+        return query
+    return f"{query} {' '.join(carry[:4])}"
 
 
 def classify_route(
@@ -87,7 +156,7 @@ def classify_route(
     ):
         return "explain_doc"
 
-    llm_out = _openai_chat(
+    llm_out = _chat_completion(
         "Classify the query into one label: internal_rag, explain_doc, web_search, or direct_chat. "
         "Return ONLY the label.",
         f"Query: {query}\nWeb fallback enabled: {web_fallback_enabled}",
@@ -104,19 +173,41 @@ def classify_route(
     return "internal_rag"
 
 
+HARD_CONSTRAINT_EXCLUSIONS = frozenset({"neptune"})
+YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
+PROPER_NOUN_RE = re.compile(r"(?<!^)\b[A-Z][a-z]{2,}\b")
+
+
+def _extract_hard_constraints(query: str) -> set[str]:
+    """Extracts specific years and proper-noun entities (excluding app name) from query."""
+    constraints: set[str] = set(YEAR_RE.findall(query))
+    # Skip first token in query to avoid normal sentence-start capitalization
+    words = query.split()
+    tail = " ".join(words[1:]) if len(words) > 1 else ""
+    for match in PROPER_NOUN_RE.findall(tail):
+        lower = match.lower()
+        if lower not in HARD_CONSTRAINT_EXCLUSIONS:
+            constraints.add(lower)
+    return constraints
+
+
 def grade_chunks(query: str, chunks: list[RetrievedChunk]) -> tuple[list[RetrievedChunk], int]:
-    """Returns (passed_chunks, total_evaluated). Uses semantic + lexical entailment threshold."""
+    """Returns (passed_chunks, total_evaluated) using semantic, lexical, and entity checks."""
     if not chunks:
         return [], 0
 
     query_tokens = set(tokenize(query))
     min_overlap = 2 if len(query_tokens) >= 4 else 1
+    hard_constraints = _extract_hard_constraints(query)
     passed: list[RetrievedChunk] = []
 
     for chunk in chunks:
-        chunk_tokens = set(tokenize(f"{chunk.title} {chunk.section} {chunk.content}"))
+        full_lower = f"{chunk.title} {chunk.section} {chunk.content}".lower()
+        if hard_constraints and not all(c in full_lower for c in hard_constraints):
+            continue
+
+        chunk_tokens = set(tokenize(full_lower))
         overlap = len(query_tokens & chunk_tokens)
-        # Require both reranker relevance and genuine domain keyword overlap
         if chunk.rerank_score >= 0.27 and overlap >= min_overlap:
             passed.append(chunk)
 
@@ -124,7 +215,7 @@ def grade_chunks(query: str, chunks: list[RetrievedChunk]) -> tuple[list[Retriev
 
 
 def rewrite_query(original_query: str, attempt: int) -> str:
-    llm_out = _openai_chat(
+    llm_out = _chat_completion(
         "Rewrite the search query to improve technical document retrieval. "
         "Expand acronyms and add precise technical terms. Return only the rewritten query.",
         f"Original query: {original_query}\nAttempt: {attempt}",
@@ -180,6 +271,7 @@ def synthesize_answer(
     query: str,
     evidence: list[dict[str, str | float | int]],
     explain_mode: bool = False,
+    chat_history: list[dict[str, str]] | None = None,
 ) -> str:
     if not evidence:
         return REFUSAL_MESSAGE
@@ -190,12 +282,13 @@ def synthesize_answer(
     )
 
     if explain_mode:
-        llm_out = _openai_chat(
+        llm_out = _chat_completion(
             "You are Neptune, a technical research assistant. Provide a clear, structured "
             "explanation of the document using ONLY the numbered evidence sections below. "
             "Include a short Overview followed by Key Sections/Takeaways, citing inline with "
             "[1], [2], etc.",
             f"Request: {query}\n\nDocument Sections:\n{context_block}",
+            history=chat_history,
         )
         if llm_out:
             return llm_out
@@ -215,12 +308,13 @@ def synthesize_answer(
             sections_out.append(f"- **{section}:** {summary_line}. [{idx}]")
         return "\n".join(sections_out)
 
-    llm_out = _openai_chat(
+    llm_out = _chat_completion(
         "You are Neptune, a grounded technical research assistant. Answer the user's question "
         "strictly using ONLY the provided numbered evidence blocks. Cite every factual claim "
         "inline using [1], [2], etc. If the evidence does not answer the question, respond ONLY "
         f'with: "{REFUSAL_MESSAGE}"',
         f"Question: {query}\n\nEvidence:\n{context_block}",
+        history=chat_history,
     )
     if llm_out:
         return llm_out
@@ -284,7 +378,7 @@ def verify_groundedness(answer: str, evidence: list[dict[str, str | float | int]
     if not (cited_indices & valid_indices):
         return False
 
-    llm_out = _openai_chat(
+    llm_out = _chat_completion(
         "Verify whether all factual claims in the answer are supported by the evidence. "
         'Reply with JSON: {"grounded": true | false}.',
         json.dumps({"answer": answer, "evidence": evidence[:5]}),
@@ -306,3 +400,116 @@ def verify_groundedness(answer: str, evidence: list[dict[str, str | float | int]
         return False
     overlap_ratio = len(ans_tokens & ev_tokens) / len(ans_tokens)
     return overlap_ratio >= 0.45
+
+
+METRIC_UNIT_RE = re.compile(
+    r"(\b\d+(?:\.\d+)?)\s*(seconds?|secs?|s\b|minutes?|mins?|ms|hours?|hrs?|%|percent)",
+    re.IGNORECASE,
+)
+
+
+def _normalize_unit(unit: str) -> str:
+    u = unit.lower()
+    if u in {"s", "sec", "secs", "second", "seconds"}:
+        return "s"
+    if u in {"min", "mins", "minute", "minutes"}:
+        return "min"
+    if u in {"hr", "hrs", "hour", "hours"}:
+        return "hr"
+    if u in {"%", "percent"}:
+        return "%"
+    return u
+
+
+def detect_conflicts(
+    query: str,
+    evidence: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Detects numeric/policy contradictions across distinct source documents."""
+    if len(evidence) < 2:
+        return []
+
+    llm_out = _chat_completion(
+        "Compare the numbered evidence blocks for factual contradictions relevant to the query. "
+        'Return JSON: {"conflicts": [{"topic": str, "claim_a": str, "source_a": int, '
+        '"claim_b": str, "source_b": int}]}. If none, return {"conflicts": []}.',
+        json.dumps({"query": query, "evidence": evidence[:5]}),
+    )
+    if llm_out:
+        try:
+            parsed = json.loads(llm_out)
+            items = parsed.get("conflicts", [])
+            if isinstance(items, list):
+                return items[:3]
+        except Exception:
+            pass
+
+    # Deterministic sentence-level conflict detection across distinct documents
+    query_tokens = set(tokenize(query))
+    topic_anchors = (
+        "ttl",
+        "timeout",
+        "failover",
+        "sla",
+        "limit",
+        "retry",
+        "threshold",
+        "rotation",
+        "interval",
+    )
+    observations: list[tuple[str, int, str, str, str]] = []
+    for item in evidence[:5]:
+        idx = int(item["index"])
+        doc_id = str(item.get("document_id") or item.get("title") or idx)
+        title = str(item.get("title") or "Document")
+        content = str(item.get("content") or "")
+        for sent in re.split(r"\n+|(?<=[.!?])\s+", content):
+            clean = sent.strip().lstrip("-* ").strip()
+            if len(clean) < 12:
+                continue
+            sent_tokens = set(tokenize(clean))
+            shared_topics = [
+                t
+                for t in topic_anchors
+                if t in sent_tokens
+                and (
+                    not query_tokens
+                    or t in query_tokens
+                    or len(sent_tokens & query_tokens) >= 1
+                )
+            ]
+            if not shared_topics:
+                continue
+            for val, raw_unit in METRIC_UNIT_RE.findall(clean):
+                norm_u = _normalize_unit(raw_unit)
+                observations.append(
+                    (shared_topics[0], idx, doc_id, title, f"{val} {norm_u}|{clean}")
+                )
+
+    conflicts: list[dict[str, Any]] = []
+    seen_pairs: set[tuple[str, str, str]] = set()
+    for i, (topic_a, idx_a, doc_a, title_a, payload_a) in enumerate(observations):
+        val_a, sent_a = payload_a.split("|", 1)
+        num_a, unit_a = val_a.split(" ", 1)
+        for topic_b, idx_b, doc_b, title_b, payload_b in observations[i + 1 :]:
+            if doc_a == doc_b or topic_a != topic_b:
+                continue
+            val_b, sent_b = payload_b.split("|", 1)
+            num_b, unit_b = val_b.split(" ", 1)
+            if unit_a == unit_b and num_a != num_b:
+                pair_key = tuple(sorted([f"{doc_a}:{val_a}", f"{doc_b}:{val_b}"])) + (topic_a,)
+                if pair_key in seen_pairs:
+                    continue
+                seen_pairs.add(pair_key)  # type: ignore[arg-type]
+                conflicts.append(
+                    {
+                        "topic": topic_a.upper(),
+                        "source_a": idx_a,
+                        "title_a": title_a,
+                        "claim_a": f"{val_a} ({sent_a[:160]})",
+                        "source_b": idx_b,
+                        "title_b": title_b,
+                        "claim_b": f"{val_b} ({sent_b[:160]})",
+                    }
+                )
+    return conflicts[:3]

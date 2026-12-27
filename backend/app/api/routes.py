@@ -22,7 +22,10 @@ from app.models.schemas import (
     BenchmarkSummary,
     ChatRequest,
     CitationItem,
+    ConflictItem,
     DocumentOut,
+    EvalCaptureOut,
+    EvalCaptureRequest,
     MessageOut,
     ThreadDetailOut,
     ThreadSummaryOut,
@@ -53,11 +56,13 @@ def _doc_to_out(doc: Document) -> DocumentOut:
 
 
 def _msg_to_out(msg: Message) -> MessageOut:
+    raw_conflicts = (msg.graph_state_json or {}).get("conflicts", [])
     return MessageOut(
         id=msg.id,
         role="user" if msg.role == "user" else "assistant",
         content=msg.content,
         citations=[CitationItem(**c) for c in (msg.citations_json or [])],
+        conflicts=[ConflictItem(**c) for c in raw_conflicts],
         trace=[TraceStep(**t) for t in (msg.trace_json or [])],
         grounded=msg.grounded,
         total_latency_ms=msg.total_latency_ms,
@@ -70,11 +75,17 @@ def stream_chat(
     payload: ChatRequest,
     db: Annotated[Session, Depends(get_db)],
 ) -> StreamingResponse:
+    prior_history: list[dict[str, str]] = []
     if payload.thread_id:
         thread = db.get(Thread, payload.thread_id)
         if thread is None:
             raise HTTPException(status_code=404, detail="Thread not found.")
         effective_doc_id = payload.document_id or thread.document_id
+        prior_history = [
+            {"role": m.role, "content": m.content}
+            for m in thread.messages[-6:]
+            if m.role in {"user", "assistant"}
+        ]
     else:
         effective_doc_id = payload.document_id
         doc_prefix = ""
@@ -108,22 +119,28 @@ def stream_chat(
                 query=payload.query.strip(),
                 scope=payload.scope,
                 document_id=effective_doc_id,
+                chat_history=prior_history,
                 web_fallback_enabled=payload.web_fallback_enabled,
                 event_sink=sink,
             )
 
             answer = final_state.get("final_answer", "")
             citations = final_state.get("citations", [])
+            conflicts = final_state.get("conflicts", []) if final_state.get("grounded") else []
             trace = final_state.get("trace", [])
             grounded = bool(final_state.get("grounded", False))
 
             event_queue.put(("citations", {"items": citations}))
+            if conflicts:
+                event_queue.put(("conflicts", {"items": conflicts}))
 
             # Stream answer smoothly in word-preserving chunks
             words = answer.split(" ")
             for idx, word in enumerate(words):
                 chunk = word if idx == 0 else f" {word}"
                 event_queue.put(("token", {"text": chunk}))
+                if len(words) > 6:
+                    time.sleep(0.01)
 
             total_ms = max(1, int((time.perf_counter() - t0) * 1000))
             assistant_msg = Message(
@@ -136,6 +153,7 @@ def stream_chat(
                     "route": final_state.get("route"),
                     "retry_count": final_state.get("retry_count", 0),
                     "rewritten_queries": final_state.get("rewritten_queries", []),
+                    "conflicts": conflicts,
                     "scope": payload.scope,
                 },
                 grounded=grounded,
@@ -291,3 +309,30 @@ def get_benchmarks() -> BenchmarkSummary:
         raise HTTPException(status_code=404, detail="Evaluation artifact not found.")
     data = json.loads(artifact_path.read_text(encoding="utf-8"))
     return BenchmarkSummary(**data)
+
+
+@router.post("/evals/capture", response_model=EvalCaptureOut, status_code=status.HTTP_201_CREATED)
+def capture_eval_case(payload: EvalCaptureRequest) -> EvalCaptureOut:
+    golden_path = get_settings().neptune_golden_dataset_path
+    cases: list[dict[str, Any]] = []
+    if golden_path.exists():
+        cases = json.loads(golden_path.read_text(encoding="utf-8"))
+
+    normalized = payload.query.strip().lower()
+    for existing in cases:
+        if str(existing.get("query", "")).strip().lower() == normalized:
+            return EvalCaptureOut(id=str(existing["id"]), dataset_size=len(cases), added=False)
+
+    new_id = f"captured-{len(cases) + 1:02d}"
+    cases.append(
+        {
+            "id": new_id,
+            "category": payload.category,
+            "query": payload.query.strip(),
+            "expected_doc": payload.expected_doc,
+            "expected_keywords": payload.expected_keywords[:5],
+            "should_refuse": payload.should_refuse,
+        }
+    )
+    golden_path.write_text(json.dumps(cases, indent=2) + "\n", encoding="utf-8")
+    return EvalCaptureOut(id=new_id, dataset_size=len(cases), added=True)

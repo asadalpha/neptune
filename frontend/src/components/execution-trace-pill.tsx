@@ -24,6 +24,7 @@ interface ExecutionTracePillProps {
   liveStatusLabel?: string;
   grounded: boolean;
   totalLatencyMs: number;
+  conflictCount?: number;
 }
 
 export function ExecutionTracePill({
@@ -32,6 +33,7 @@ export function ExecutionTracePill({
   liveStatusLabel,
   grounded,
   totalLatencyMs,
+  conflictCount = 0,
 }: ExecutionTracePillProps) {
   const [open, setOpen] = useState(false);
 
@@ -42,6 +44,8 @@ export function ExecutionTracePill({
   if (!isStreaming) {
     if (!grounded) {
       summaryText = `Refused • ${trace.length} steps • ${totalSeconds}s`;
+    } else if (conflictCount > 0) {
+      summaryText = `Verified with ${conflictCount} conflict(s) • ${totalSeconds}s`;
     } else if (hasRewrite) {
       summaryText = `Self-corrected in ${totalSeconds}s • ${trace.length} steps • Grounded`;
     } else {

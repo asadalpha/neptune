@@ -40,6 +40,86 @@
     "should_refuse": false
   },
   {
+    "id": "direct-06",
+    "category": "direct_lookup",
+    "query": "What is the default hnsw.ef_search value used during query execution?",
+    "expected_doc": "pgvector-hybrid-search.md",
+    "expected_keywords": ["40", "25ms"],
+    "should_refuse": false
+  },
+  {
+    "id": "direct-07",
+    "category": "direct_lookup",
+    "query": "What is the default rate limit per minute on chat stream and document endpoints?",
+    "expected_doc": "fastapi-streaming-operations.md",
+    "expected_keywords": ["30", "60"],
+    "should_refuse": false
+  },
+  {
+    "id": "direct-08",
+    "category": "direct_lookup",
+    "query": "What is the default EndpointSlice limit in Kubernetes Services?",
+    "expected_doc": "kubernetes-networking-ingress.md",
+    "expected_keywords": ["100", "EndpointSlice"],
+    "should_refuse": false
+  },
+  {
+    "id": "direct-09",
+    "category": "direct_lookup",
+    "query": "What is the default ndots setting in Kubernetes CoreDNS resolv.conf?",
+    "expected_doc": "kubernetes-networking-ingress.md",
+    "expected_keywords": ["ndots:5", "ndots:2"],
+    "should_refuse": false
+  },
+  {
+    "id": "direct-10",
+    "category": "direct_lookup",
+    "query": "What signing algorithms and lifetime are used for short-lived JWT access tokens?",
+    "expected_doc": "oauth2-jwt-zero-trust.md",
+    "expected_keywords": ["EdDSA", "RS256", "15 minute"],
+    "should_refuse": false
+  },
+  {
+    "id": "direct-11",
+    "category": "direct_lookup",
+    "query": "How long in advance are new JWKS signing keys published before activation?",
+    "expected_doc": "oauth2-jwt-zero-trust.md",
+    "expected_keywords": ["24 hours", "jwks.json"],
+    "should_refuse": false
+  },
+  {
+    "id": "direct-12",
+    "category": "direct_lookup",
+    "query": "What is the typical randomized election timeout range in Raft?",
+    "expected_doc": "distributed-consensus-raft.md",
+    "expected_keywords": ["150ms", "300ms"],
+    "should_refuse": false
+  },
+  {
+    "id": "direct-13",
+    "category": "direct_lookup",
+    "query": "How many node failures can a 5-node Raft cluster tolerate?",
+    "expected_doc": "distributed-consensus-raft.md",
+    "expected_keywords": ["2", "quorum"],
+    "should_refuse": false
+  },
+  {
+    "id": "direct-14",
+    "category": "direct_lookup",
+    "query": "What minimum Faithfulness threshold is enforced by the RAG evaluation CI gate?",
+    "expected_doc": "evaluation-benchmarks-guide.md",
+    "expected_keywords": ["85%", "CI"],
+    "should_refuse": false
+  },
+  {
+    "id": "direct-15",
+    "category": "direct_lookup",
+    "query": "What three routes can the LangGraph Query Router Node select?",
+    "expected_doc": "langgraph-agentic-architecture.md",
+    "expected_keywords": ["internal_rag", "web_search", "direct_chat"],
+    "should_refuse": false
+  },
+  {
     "id": "multihop-01",
     "category": "multi_hop",
     "query": "How do dense cosine similarity and tsvector sparse search combine before cross-encoder reranking?",
@@ -53,6 +133,86 @@
     "query": "What happens in LangGraph when retry_count hits 2 and web fallback is disabled?",
     "expected_doc": "langgraph-agentic-architecture.md",
     "expected_keywords": ["Groundedness Guard", "refusal"],
+    "should_refuse": false
+  },
+  {
+    "id": "multihop-03",
+    "category": "multi_hop",
+    "query": "How does PKCE verify the code_verifier during OAuth 2.1 token exchange?",
+    "expected_doc": "oauth2-jwt-zero-trust.md",
+    "expected_keywords": ["SHA", "code_challenge", "code_verifier"],
+    "should_refuse": false
+  },
+  {
+    "id": "multihop-04",
+    "category": "multi_hop",
+    "query": "What happens if a previously rotated refresh token is replayed in OAuth 2.1?",
+    "expected_doc": "oauth2-jwt-zero-trust.md",
+    "expected_keywords": ["revokes", "token family"],
+    "should_refuse": false
+  },
+  {
+    "id": "multihop-05",
+    "category": "multi_hop",
+    "query": "Why do stateful quorum protocols like Raft and etcd require a Headless Service in Kubernetes?",
+    "expected_doc": "kubernetes-networking-ingress.md",
+    "expected_keywords": ["clusterIP: None", "CoreDNS", "Pod"],
+    "should_refuse": false
+  },
+  {
+    "id": "multihop-06",
+    "category": "multi_hop",
+    "query": "Why do production Raft deployments use odd cluster sizes like 3, 5, or 7 instead of 4?",
+    "expected_doc": "distributed-consensus-raft.md",
+    "expected_keywords": ["fault tolerance", "latency", "odd"],
+    "should_refuse": false
+  },
+  {
+    "id": "multihop-07",
+    "category": "multi_hop",
+    "query": "How does Raft serve linearizable reads without stale data from a deposed leader?",
+    "expected_doc": "distributed-consensus-raft.md",
+    "expected_keywords": ["ReadIndex", "Leader Leases"],
+    "should_refuse": false
+  },
+  {
+    "id": "multihop-08",
+    "category": "multi_hop",
+    "query": "How does Gateway API improve over legacy Kubernetes Ingress resources?",
+    "expected_doc": "kubernetes-networking-ingress.md",
+    "expected_keywords": ["HTTPRoute", "canary", "annotations"],
+    "should_refuse": false
+  },
+  {
+    "id": "multihop-09",
+    "category": "multi_hop",
+    "query": "How do the edge cache TTL and database failover timeout differ between runbook v1 and v2?",
+    "expected_doc": "incident-runbook-v2.md",
+    "expected_keywords": ["120 seconds", "10 seconds"],
+    "should_refuse": false
+  },
+  {
+    "id": "multihop-10",
+    "category": "multi_hop",
+    "query": "What SPIFFE rotation interval is enforced for service-to-service mTLS workloads?",
+    "expected_doc": "oauth2-jwt-zero-trust.md",
+    "expected_keywords": ["SPIFFE", "24 hours", "mTLS"],
+    "should_refuse": false
+  },
+  {
+    "id": "multihop-11",
+    "category": "multi_hop",
+    "query": "How does the Relevance Grader decide whether to trigger the Query Rewriter?",
+    "expected_doc": "langgraph-agentic-architecture.md",
+    "expected_keywords": ["0.4", "Query Rewriter"],
+    "should_refuse": false
+  },
+  {
+    "id": "multihop-12",
+    "category": "multi_hop",
+    "query": "How do cross-encoders differ from bi-encoders when scoring top-20 RRF candidates?",
+    "expected_doc": "pgvector-hybrid-search.md",
+    "expected_keywords": ["cross-attention", "top-5"],
     "should_refuse": false
   },
   {
@@ -80,6 +240,86 @@
     "should_refuse": false
   },
   {
+    "id": "ambiguous-04",
+    "category": "ambiguous",
+    "query": "Why is sparse keyword search paired with pgvector embeddings?",
+    "expected_doc": "pgvector-hybrid-search.md",
+    "expected_keywords": ["websearch_to_tsquery", "GIN", "identifiers"],
+    "should_refuse": false
+  },
+  {
+    "id": "ambiguous-05",
+    "category": "ambiguous",
+    "query": "How does LoadBalancer preserve client source IP addresses in Kubernetes?",
+    "expected_doc": "kubernetes-networking-ingress.md",
+    "expected_keywords": ["externalTrafficPolicy", "Local"],
+    "should_refuse": false
+  },
+  {
+    "id": "ambiguous-06",
+    "category": "ambiguous",
+    "query": "Which JWT attacks must audience and issuer validation block?",
+    "expected_doc": "oauth2-jwt-zero-trust.md",
+    "expected_keywords": ["none", "HS256"],
+    "should_refuse": false
+  },
+  {
+    "id": "ambiguous-07",
+    "category": "ambiguous",
+    "query": "How does Raft prevent stale leaders from staying active after a network partition?",
+    "expected_doc": "distributed-consensus-raft.md",
+    "expected_keywords": ["term", "majority"],
+    "should_refuse": false
+  },
+  {
+    "id": "ambiguous-08",
+    "category": "ambiguous",
+    "query": "What is the P1 alert escalation SLA in the current 2026 runbook?",
+    "expected_doc": "incident-runbook-v2.md",
+    "expected_keywords": ["2 minutes", "1%"],
+    "should_refuse": false
+  },
+  {
+    "id": "ambiguous-09",
+    "category": "ambiguous",
+    "query": "How did Naive RAG compare against Agentic RAG on grounded accuracy?",
+    "expected_doc": "evaluation-benchmarks-guide.md",
+    "expected_keywords": ["62%", "88%"],
+    "should_refuse": false
+  },
+  {
+    "id": "ambiguous-10",
+    "category": "ambiguous",
+    "query": "How does the Query Rewriter reformulate weak searches before re-entering Retrieve?",
+    "expected_doc": "langgraph-agentic-architecture.md",
+    "expected_keywords": ["acronyms", "synonyms"],
+    "should_refuse": false
+  },
+  {
+    "id": "ambiguous-11",
+    "category": "ambiguous",
+    "query": "What Kubernetes CNI plugins forward pod traffic using eBPF or BGP?",
+    "expected_doc": "kubernetes-networking-ingress.md",
+    "expected_keywords": ["Cilium", "Calico"],
+    "should_refuse": false
+  },
+  {
+    "id": "ambiguous-12",
+    "category": "ambiguous",
+    "query": "How does Patroni automate database failover in the v2 incident runbook?",
+    "expected_doc": "incident-runbook-v2.md",
+    "expected_keywords": ["Patroni", "10 seconds", "Consul"],
+    "should_refuse": false
+  },
+  {
+    "id": "ambiguous-13",
+    "category": "ambiguous",
+    "query": "Why does Neptune use X-Forwarded-For in its sliding window limiter?",
+    "expected_doc": "fastapi-streaming-operations.md",
+    "expected_keywords": ["IP", "reverse proxy"],
+    "should_refuse": false
+  },
+  {
     "id": "unanswerable-01",
     "category": "unanswerable",
     "query": "What is the Stripe webhook signing secret used in Neptune billing?",
@@ -91,6 +331,70 @@
     "id": "unanswerable-02",
     "category": "unanswerable",
     "query": "Which Kubernetes ingress controller does the Tokyo staging cluster run in 2027?",
+    "expected_doc": null,
+    "expected_keywords": [],
+    "should_refuse": true
+  },
+  {
+    "id": "unanswerable-03",
+    "category": "unanswerable",
+    "query": "What was the Q3 revenue of Acme Quantum Rockets in 1998?",
+    "expected_doc": null,
+    "expected_keywords": [],
+    "should_refuse": true
+  },
+  {
+    "id": "unanswerable-04",
+    "category": "unanswerable",
+    "query": "What Kafka consumer group offset lag threshold is configured in Frankfurt for 2028?",
+    "expected_doc": null,
+    "expected_keywords": [],
+    "should_refuse": true
+  },
+  {
+    "id": "unanswerable-05",
+    "category": "unanswerable",
+    "query": "How much Snowflake compute credit did the analytics warehouse consume in 2025?",
+    "expected_doc": null,
+    "expected_keywords": [],
+    "should_refuse": true
+  },
+  {
+    "id": "unanswerable-06",
+    "category": "unanswerable",
+    "query": "What is the Terraform state S3 bucket name for the Sydney production account?",
+    "expected_doc": null,
+    "expected_keywords": [],
+    "should_refuse": true
+  },
+  {
+    "id": "unanswerable-07",
+    "category": "unanswerable",
+    "query": "Which gRPC protobuf version does the London payment gateway require in 2029?",
+    "expected_doc": null,
+    "expected_keywords": [],
+    "should_refuse": true
+  },
+  {
+    "id": "unanswerable-08",
+    "category": "unanswerable",
+    "query": "What is the PagerDuty escalation schedule for the Toronto mobile team?",
+    "expected_doc": null,
+    "expected_keywords": [],
+    "should_refuse": true
+  },
+  {
+    "id": "unanswerable-09",
+    "category": "unanswerable",
+    "query": "How many GPUs are allocated to the Seattle training cluster in 2027?",
+    "expected_doc": null,
+    "expected_keywords": [],
+    "should_refuse": true
+  },
+  {
+    "id": "unanswerable-10",
+    "category": "unanswerable",
+    "query": "What Cassandra replication factor is configured in the Dublin datacenter?",
     "expected_doc": null,
     "expected_keywords": [],
     "should_refuse": true

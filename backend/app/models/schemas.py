@@ -48,11 +48,22 @@ class DocumentOut(BaseModel):
     created_at: datetime
 
 
+class ConflictItem(BaseModel):
+    topic: str
+    source_a: int
+    title_a: str
+    claim_a: str
+    source_b: int
+    title_b: str
+    claim_b: str
+
+
 class MessageOut(BaseModel):
     id: str
     role: Literal["user", "assistant"]
     content: str
     citations: list[CitationItem] = Field(default_factory=list)
+    conflicts: list[ConflictItem] = Field(default_factory=list)
     trace: list[TraceStep] = Field(default_factory=list)
     grounded: bool = True
     total_latency_ms: int = 0
@@ -97,3 +108,17 @@ class BenchmarkSummary(BaseModel):
     faithfulness_threshold: float
     p99_budget_ms: float = 1800.0
     cases: list[BenchmarkTestCase] = Field(default_factory=list)
+
+
+class EvalCaptureRequest(BaseModel):
+    query: str = Field(..., min_length=3, max_length=1000)
+    category: Literal["direct_lookup", "multi_hop", "ambiguous", "unanswerable"] = "direct_lookup"
+    expected_doc: str | None = None
+    expected_keywords: list[str] = Field(default_factory=list)
+    should_refuse: bool = False
+
+
+class EvalCaptureOut(BaseModel):
+    id: str
+    dataset_size: int
+    added: bool

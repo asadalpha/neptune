@@ -1,9 +1,16 @@
 "use client";
 
 import React from "react";
-import { ArrowRight, ExternalLink, FileText, Globe, RotateCcw } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  ExternalLink,
+  FileText,
+  Globe,
+  RotateCcw,
+} from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import type { CitationItem, TraceStep } from "@/lib/types";
+import type { CitationItem, ConflictItem, TraceStep } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const STARTER_PROMPTS = [
@@ -14,10 +21,10 @@ export const STARTER_PROMPTS = [
     orbStyle: "from-zinc-200 via-zinc-500 to-zinc-800",
   },
   {
-    id: "rewrite",
-    tag: "SELF-CORRECT",
-    prompt: "Why does Neptune cap retries and how does it prevent hallucinations?",
-    orbStyle: "from-slate-300 via-zinc-600 to-zinc-900",
+    id: "conflict",
+    tag: "CONFLICT CHECK",
+    prompt: "What is the edge cache TTL and database failover timeout in the runbook?",
+    orbStyle: "from-[#FF3D00]/80 via-amber-500/60 to-zinc-900",
   },
   {
     id: "refusal",
@@ -36,6 +43,7 @@ interface RightRailProps {
   selectedCitation: CitationItem | null;
   allCitations: CitationItem[];
   onSelectCitation: (citation: CitationItem) => void;
+  conflicts: ConflictItem[];
   latestTrace: TraceStep[];
 }
 
@@ -46,6 +54,7 @@ export function RightRail({
   selectedCitation,
   allCitations,
   onSelectCitation,
+  conflicts,
   latestTrace,
 }: RightRailProps) {
   return (
@@ -130,6 +139,30 @@ export function RightRail({
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
+          {conflicts.length > 0 && (
+            <div className="mb-2.5 rounded-2xl border border-[#FF3D00]/35 bg-[#1B1210] p-3">
+              <div className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-[#FF3D00]">
+                <AlertTriangle className="h-3 w-3" />
+                <span>{conflicts.length} Conflict(s) Detected</span>
+              </div>
+              <div className="space-y-1.5">
+                {conflicts.slice(0, 2).map((cf, i) => (
+                  <div
+                    key={`${cf.topic}-${i}`}
+                    className="rounded-lg border border-white/[0.06] bg-black/35 p-2 text-[11px] leading-snug text-zinc-300"
+                  >
+                    <span className="font-mono text-[10px] text-[#FF7A50]">
+                      {cf.topic}
+                    </span>
+                    <div className="mt-0.5 text-zinc-200">
+                      [{cf.source_a}] {cf.claim_a.split(" (", 1)[0]} vs [{cf.source_b}]{" "}
+                      {cf.claim_b.split(" (", 1)[0]}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {selectedCitation ? (
             <>
               <div className="rounded-2xl border border-white/[0.08] bg-[#121212] p-4">

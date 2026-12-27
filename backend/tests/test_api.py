@@ -173,3 +173,85 @@ def test_document_scoped_explain_thread_flow(client: TestClient) -> None:
 
     thread_detail = client.get(f"/api/threads/{done_payload['thread_id']}").json()
     assert thread_detail["document_id"] == doc["id"]
+
+
+def test_multiturn_followup_uses_conversation_history(client: TestClient) -> None:
+    turn1 = client.post(
+        "/api/chat/stream",
+        json={
+            "query": "How does Reciprocal Rank Fusion combine dense and sparse search?",
+            "web_fallback_enabled": False,
+            "scope": "all",
+        },
+    )
+    assert turn1.status_code == 200
+    done1 = [p for name, p in _parse_sse(turn1.text) if name == "done"][0]
+    thread_id = done1["thread_id"]
+
+    # Follow-up relies on pronoun "it" referring to RRF from turn 1
+    turn2 = client.post(
+        "/api/chat/stream",
+        json={
+            "query": "What smoothing constant k does it use?",
+            "thread_id": thread_id,
+            "web_fallback_enabled": False,
+            "scope": "all",
+        },
+    )
+    assert turn2.status_code == 200
+    events2 = _parse_sse(turn2.text)
+    done2 = [p for name, p in events2 if name == "done"][0]
+    tokens2 = "".join(p["text"] for name, p in events2 if name == "token")
+
+    assert done2["grounded"] is True
+    assert "60" in tokens2
+
+
+def test_cross_doc_conflict_detection_on_runbooks(client: TestClient) -> None:
+    resp = client.post(
+        "/api/chat/stream",
+        json={
+            "query": "What is the edge cache TTL and database failover timeout in the runbook?",
+            "web_fallback_enabled": False,
+            "scope": "all",
+        },
+    )
+    assert resp.status_code == 200
+    events = _parse_sse(resp.text)
+    conflict_events = [p for name, p in events if name == "conflicts"]
+    done_payload = [p for name, p in events if name == "done"][0]
+
+    assert done_payload["grounded"] is True
+    assert len(conflict_events) == 1
+    assert len(conflict_events[0]["items"]) >= 1
+
+
+def test_capture_eval_case_endpoint(client: TestClient, tmp_path: Path, monkeypatch) -> None:
+    from app.core.config import get_settings
+
+    temp_golden = tmp_path / "golden.json"
+    temp_golden.write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(get_settings(), "neptune_golden_dataset_path", temp_golden)
+
+    res = client.post(
+        "/api/evals/capture",
+        json={
+            "query": "What is the Raft election timeout?",
+            "category": "direct_lookup",
+            "expected_doc": "distributed-consensus-raft.md",
+            "expected_keywords": ["150ms", "300ms"],
+            "should_refuse": False,
+        },
+    )
+    assert res.status_code == 201
+    assert res.json()["added"] is True
+    assert res.json()["dataset_size"] == 1
+
+    # Duplicate query does not add a second entry
+    dup = client.post(
+        "/api/evals/capture",
+        json={"query": "What is the Raft election timeout?"},
+    )
+    assert dup.status_code == 201
+    assert dup.json()["added"] is False
+    assert dup.json()["dataset_size"] == 1
